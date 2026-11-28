@@ -28,7 +28,12 @@
 - `IndeterminateLoading()` を追加し、不定進行のローディングをすべて差し替えた
   （進捗率があるダウンロード表示は据え置き）。
 
+## 検証
+
+- build-apk run 46123799017（commit `885f70b`）が成功。M1 17件、Kotlin 140件（失敗0）、
+  debug APK ビルド、パッケージ/ABI/16KB 整合の検証を通過。
+
 ## 未検証
 
-- ローカル environment には Android SDK がないため、コンパイルと実機表示は GitHub Actions と
-  ADB での確認が必要。上記の修正版は CI 再実行待ち。
+- ADB 実機表示は未確認。`adb devices -l` に接続端末が表示されなかったため、
+  ボタンの見え方とアニメーションの実機確認は今後の課題。
