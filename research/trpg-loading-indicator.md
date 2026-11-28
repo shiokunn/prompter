@@ -20,10 +20,15 @@
 
 ## 対応
 
-- Prompter の BOM を `2026.11.01` に更新し、`IndeterminateLoading()` を追加して
-  不定進行のローディングをすべて差し替えた（進捗率があるダウンロード表示は据え置き）。
+- 初回試行で BOM を `2026.11.01` に更新したが、Compose 1.13.0 が入り
+  compileSdk 37.1 を要求して CI の Kotlin ユニットテストが失敗した
+  （build-apk run 46123378851）。
+- BOM は `2026.09.00` に戻し、`androidx.compose.material3:material3:1.5.0` だけを明示指定した。
+  Material 3 1.5.0 の AAR は `minCompileSdk=37`、`minCompileMinorSdk=0` で、現在の compileSdk 37.0 と互換。
+- `IndeterminateLoading()` を追加し、不定進行のローディングをすべて差し替えた
+  （進捗率があるダウンロード表示は据え置き）。
 
 ## 未検証
 
 - ローカル environment には Android SDK がないため、コンパイルと実機表示は GitHub Actions と
-  ADB での確認が必要。
+  ADB での確認が必要。上記の修正版は CI 再実行待ち。
