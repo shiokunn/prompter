@@ -103,15 +103,14 @@ class ScreenInteractionTest {
     @Test
     fun themeSuggestButtonShowsLoadingAndDisablesClicks() {
         var clicks = 0
+        val loading = mutableStateOf(false)
         compose.setContent { PrompterTheme {
-            ThemeSuggestButton(loading = false, onClick = { clicks++ })
+            ThemeSuggestButton(loading = loading.value, onClick = { clicks++ })
         } }
         compose.onNodeWithText("AIでテーマを考える").performClick()
         assertEquals(1, clicks)
 
-        compose.setContent { PrompterTheme {
-            ThemeSuggestButton(loading = true, onClick = { clicks++ })
-        } }
+        loading.value = true
         compose.onNodeWithText("考える中…").assertIsDisplayed()
         compose.onNodeWithText("AIでテーマを考える").assertDoesNotExist()
     }
