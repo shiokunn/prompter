@@ -30,8 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -115,6 +113,8 @@ private fun PrompterApp() {
     var onlyFavorites by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var aiLoading by remember { mutableStateOf(false) }
+    var themeLoading by remember { mutableStateOf(false) }
+    var themeError by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var aiNotice by remember { mutableStateOf<String?>(null) }
@@ -755,6 +755,65 @@ private fun PrompterApp() {
         }
     }
 
+    fun suggestTheme() {
+        val settings = aiSettings ?: return
+        val backend = aiBackend
+        if (themeLoading) return
+        if (backend == AiBackend.CLOUD && !apiKeyConfigured) {
+            showSettings = true
+            return
+        }
+        if (backend != AiBackend.CLOUD && !localModelStatus.isReady) {
+            showSettings = true
+            return
+        }
+        val currentTheme = input.trim()
+        scope.launch {
+            themeLoading = true
+            themeError = null
+            try {
+                val theme = if (backend != AiBackend.CLOUD) {
+                    val generated = withContext(Dispatchers.IO) {
+                        localLlm.suggestTheme(currentTheme, backend)
+                    }
+                    generated.theme
+                } else {
+                    val cloud = withContext(Dispatchers.IO) {
+                        Triple(settings.getApiKey(), settings.model, settings.baseUrl)
+                    }
+                    val apiKey = cloud.first
+                    if (apiKey.isNullOrBlank()) {
+                        throw OpenRouterException(
+                            "APIキーを読み込めませんでした。設定で再登録してください。",
+                        )
+                    }
+                    withContext(Dispatchers.IO) {
+                        OpenRouterClient(cloud.third).suggestTheme(apiKey, cloud.second, currentTheme)
+                    }
+                }
+                input = theme
+                result = null
+                editableTags = emptyList()
+                currentHistoryId = null
+                naturalPromptOverride = null
+                translatedUnmatched = null
+                translationNotice = null
+                aiError = null
+                aiNotice = null
+                error = null
+            } catch (t: Throwable) {
+                themeError = if (backend != AiBackend.CLOUD) {
+                    "端末内AIでテーマを考えられませんでした: ${t.message ?: "不明なエラー"}"
+                } else {
+                    t.message ?: "テーマを考えられませんでした。"
+                }
+            } finally {
+                localEngineLoaded = localLlm.isLoaded
+                themeLoading = false
+            }
+        }
+    }
+
     if (showHistory) {
         HistoryScreen(
             items = historyItems,
@@ -909,11 +968,22 @@ private fun PrompterApp() {
 
             item {
                 Column {
-                    EditorialLabel("情景")
+                    EditorialLabel(
+                        text = "情景",
+                        trailing = {
+                            ThemeSuggestButton(
+                                loading = themeLoading,
+                                onClick = ::suggestTheme,
+                            )
+                        },
+                    )
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = input,
-                        onValueChange = { input = it },
+                        onValueChange = {
+                            input = it
+                            themeError = null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
@@ -935,6 +1005,14 @@ private fun PrompterApp() {
                             unfocusedPlaceholderColor = MutedInk.copy(alpha = 0.6f),
                         ),
                     )
+                    themeError?.let { message ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = message,
+                            color = ErrorRed,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     ExampleRow(
                         onPick = {
@@ -947,6 +1025,7 @@ private fun PrompterApp() {
                             translationNotice = null
                             aiError = null
                             aiNotice = null
+                            themeError = null
                             error = null
                         },
                     )
@@ -957,7 +1036,7 @@ private fun PrompterApp() {
                 PrimaryAction(
                     text = if (loading) "作成中…" else "プロンプトを作成",
                     onClick = ::convert,
-                    enabled = input.isNotBlank() && engine != null && !aiLoading,
+                    enabled = input.isNotBlank() && engine != null && !aiLoading && !themeLoading,
                     loading = loading,
                 )
             }
@@ -1103,11 +1182,7 @@ private fun AiRefineBlock(
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Ink),
         ) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = Terracotta,
-                )
+                IndeterminateLoading()
                 Spacer(Modifier.width(10.dp))
                 Text("AIで整えています…", style = MaterialTheme.typography.labelLarge)
             } else {
@@ -1115,13 +1190,6 @@ private fun AiRefineBlock(
                 Spacer(Modifier.width(10.dp))
                 Text("AIで整える", style = MaterialTheme.typography.labelLarge)
             }
-        }
-        if (loading) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = Terracotta,
-                trackColor = PaperDeep,
-            )
         }
         error?.let { message ->
             Spacer(Modifier.height(10.dp))
@@ -1211,11 +1279,7 @@ private fun UnmatchedBlock(
         if (!translationReady) {
             Spacer(Modifier.height(4.dp))
             if (translationDownloading) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Terracotta,
-                    trackColor = PaperDeep,
-                )
+                IndeterminateLoading()
             } else {
                 QuietAction("翻訳モデルを準備", onOpenSettings)
             }

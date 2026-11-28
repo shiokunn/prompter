@@ -7,6 +7,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -213,6 +214,37 @@ class OpenRouterClientTest {
         )
         assertEquals("A prompt.", parsed.pixaiPrompt)
         assertEquals(listOf("1girl"), parsed.tags)
+    }
+
+    @Test
+    fun suggestsThemeWithoutStructuredOutput() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(chatResponse("花畑")))
+
+        val theme = OpenRouterClient(server.url("/").toString()).suggestTheme(
+            apiKey = "test-key",
+            model = "test-model",
+            currentTheme = "夜の森",
+        )
+
+        assertEquals("花畑", theme)
+        val body = JSONObject(server.takeRequest().body.readUtf8())
+        assertFalse(body.has("response_format"))
+        assertEquals(0.9, body.getDouble("temperature"), 0.001)
+        val user = body.getJSONArray("messages").getJSONObject(1).getString("content")
+        assertTrue(user.contains("夜の森"))
+    }
+
+    @Test
+    fun rejectsANonJapaneseTheme() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(chatResponse("flower field")))
+
+        assertThrows(ThemeSuggestionException::class.java) {
+            OpenRouterClient(server.url("/").toString()).suggestTheme(
+                apiKey = "test-key",
+                model = "test-model",
+                currentTheme = "",
+            )
+        }
     }
 
     private fun chatResponse(content: String): String =

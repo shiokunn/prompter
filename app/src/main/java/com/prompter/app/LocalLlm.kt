@@ -367,6 +367,55 @@ class LocalLlmEngine(context: Context) : AutoCloseable {
         }
     }
 
+    fun suggestTheme(
+        currentTheme: String,
+        backend: AiBackend = AiBackend.LOCAL,
+    ): ThemeGeneration {
+        return synchronized(lock) {
+            val model = LocalModelSpec.modelFile(appContext)
+            if (!model.isFile) {
+                throw LocalLlmException(
+                    "ローカルLLMのモデルがありません。設定からダウンロードしてください。",
+                )
+            }
+            require(backend != AiBackend.CLOUD)
+            val wasLoaded = engine?.isInitialized() == true && engineBackend == backend
+            val loadStart = SystemClock.elapsedRealtime()
+            val current = ensureEngine(model, backend)
+            val loadMillis = if (wasLoaded) 0L else SystemClock.elapsedRealtime() - loadStart
+
+            val generateStart = SystemClock.elapsedRealtime()
+            val conversation = current.createConversation(
+                ConversationConfig(
+                    systemInstruction = Contents.of(ThemeSuggestionPrompt.SYSTEM_PROMPT),
+                    samplerConfig = SamplerConfig(
+                        topK = 10,
+                        topP = 0.95,
+                        temperature = 0.9,
+                        seed = SystemClock.elapsedRealtime().toInt(),
+                    ),
+                    maxOutputToken = 64,
+                    thinkingConfig = ThinkingConfig(
+                        enableThinking = false,
+                        thinkingTokenBudget = 0,
+                    ),
+                ),
+            )
+            val response = try {
+                conversation.sendMessage(
+                    ThemeSuggestionPrompt.buildUserPrompt(currentTheme),
+                ).toString()
+            } finally {
+                conversation.close()
+            }
+            ThemeGeneration(
+                theme = ThemeSuggestionPrompt.parse(response),
+                loadMillis = loadMillis,
+                generateMillis = SystemClock.elapsedRealtime() - generateStart,
+            )
+        }
+    }
+
     private fun ensureEngine(model: File, backend: AiBackend): Engine {
         val existing = engine
         if (existing != null && existing.isInitialized() && engineBackend == backend) return existing

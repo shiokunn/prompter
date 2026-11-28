@@ -81,6 +81,15 @@ class OpenRouterClient(
         }
     }
 
+    /** Proposes one broad Japanese theme, without structured output. */
+    fun suggestTheme(apiKey: String, model: String, currentTheme: String): String {
+        val content = request(
+            apiKey = apiKey,
+            payload = buildThemeRequestJson(model, ThemeSuggestionPrompt.buildUserPrompt(currentTheme)),
+        )
+        return ThemeSuggestionPrompt.parse(content)
+    }
+
     /** Validates an API key without generating tokens. */
     fun testKey(apiKey: String): OpenRouterKeyInfo {
         val endpoint = AiDefaults.normalizeBaseUrl(baseUrl) + "/key"
@@ -135,10 +144,7 @@ class OpenRouterClient(
     ): AiPromptResult {
         val content = request(
             apiKey = apiKey,
-            model = model,
-            systemPrompt = systemPrompt,
-            userPrompt = userPrompt,
-            useJsonSchema = useJsonSchema,
+            payload = buildRequestJson(model, systemPrompt, userPrompt, useJsonSchema),
         )
         return parseResult(content)
     }
@@ -173,6 +179,23 @@ class OpenRouterClient(
             .put("temperature", 0.4)
             .put("response_format", responseFormat)
     }
+
+    internal fun buildThemeRequestJson(
+        model: String,
+        userPrompt: String,
+    ): JSONObject = JSONObject()
+        .put("model", model)
+        .put(
+            "messages",
+            JSONArray()
+                .put(
+                    JSONObject()
+                        .put("role", "system")
+                        .put("content", ThemeSuggestionPrompt.SYSTEM_PROMPT),
+                )
+                .put(JSONObject().put("role", "user").put("content", userPrompt)),
+        )
+        .put("temperature", 0.9)
 
     internal fun parseResult(content: String): AiPromptResult {
         val jsonText = extractJson(content)
@@ -220,13 +243,7 @@ class OpenRouterClient(
         }
     }
 
-    private fun request(
-        apiKey: String,
-        model: String,
-        systemPrompt: String,
-        userPrompt: String,
-        useJsonSchema: Boolean,
-    ): String {
+    private fun request(apiKey: String, payload: JSONObject): String {
         val endpoint = AiDefaults.normalizeBaseUrl(baseUrl) + "/chat/completions"
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         try {
@@ -243,14 +260,8 @@ class OpenRouterClient(
             )
             connection.setRequestProperty("X-Title", "Prompter")
 
-            val payload = buildRequestJson(
-                model = model,
-                systemPrompt = systemPrompt,
-                userPrompt = userPrompt,
-                useJsonSchema = useJsonSchema,
-            ).toString()
             connection.outputStream.use { output ->
-                output.write(payload.toByteArray(Charsets.UTF_8))
+                output.write(payload.toString().toByteArray(Charsets.UTF_8))
             }
 
             val status = connection.responseCode

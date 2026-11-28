@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,9 +25,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -225,6 +226,17 @@ fun PaperCard(
     }
 }
 
+/** Same indeterminate animation as the TRPG app, tinted for the paper theme. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun IndeterminateLoading(modifier: Modifier = Modifier) {
+    ContainedLoadingIndicator(
+        modifier = modifier,
+        containerColor = PaperDeep,
+        indicatorColor = Terracotta,
+    )
+}
+
 @Composable
 fun PrimaryAction(
     text: String,
@@ -249,14 +261,39 @@ fun PrimaryAction(
         contentPadding = PaddingValues(horizontal = 20.dp),
     ) {
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(17.dp),
-                strokeWidth = 2.dp,
-                color = CardCream,
-            )
+            IndeterminateLoading()
             Spacer(Modifier.width(10.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun ThemeSuggestButton(
+    loading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = !loading,
+        modifier = modifier.heightIn(min = 44.dp),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, Hairline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = Ink,
+            disabledContentColor = MutedInk,
+        ),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+    ) {
+        if (loading) {
+            IndeterminateLoading()
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = if (loading) "考える中…" else "AIでテーマを考える",
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 

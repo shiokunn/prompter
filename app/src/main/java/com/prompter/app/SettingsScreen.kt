@@ -206,7 +206,7 @@ fun SettingsScreen(
                         OutlinedButton(onClick = ::checkDictionary, enabled = !dictionaryUpdating) {
                             Text(if (dictionaryUpdating) "更新を確認中…" else "更新を確認")
                         }
-                        if (dictionaryUpdating) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (dictionaryUpdating) IndeterminateLoading()
                         dictionaryMessage?.let { StatusMessage(it, dictionaryOk) }
                     }
                 }
@@ -219,7 +219,7 @@ fun SettingsScreen(
                             OutlinedButton(onClick = onDownloadTranslation, enabled = !translationDownloading) {
                                 Text(if (translationDownloading) "ダウンロード中…" else "ダウンロード（約60MB）")
                             }
-                            if (translationDownloading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (translationDownloading) IndeterminateLoading()
                         }
                         translationError?.let { StatusMessage(it, false) }
                     }
@@ -297,7 +297,7 @@ private fun LocalModelControls(
             OutlinedButton(onClick = onCancel) { Text("キャンセル") }
         }
         LocalModelState.NEEDS_VERIFICATION -> OutlinedButton(onClick = onVerify) { Text("SHA-256を検証") }
-        LocalModelState.VERIFYING -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        LocalModelState.VERIFYING -> IndeterminateLoading()
         LocalModelState.ERROR -> {
             status.error?.let { StatusMessage(it, false) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

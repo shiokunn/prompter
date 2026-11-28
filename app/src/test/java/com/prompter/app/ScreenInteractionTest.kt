@@ -101,6 +101,22 @@ class ScreenInteractionTest {
     }
 
     @Test
+    fun themeSuggestButtonShowsLoadingAndDisablesClicks() {
+        var clicks = 0
+        compose.setContent { PrompterTheme {
+            ThemeSuggestButton(loading = false, onClick = { clicks++ })
+        } }
+        compose.onNodeWithText("AIでテーマを考える").performClick()
+        assertEquals(1, clicks)
+
+        compose.setContent { PrompterTheme {
+            ThemeSuggestButton(loading = true, onClick = { clicks++ })
+        } }
+        compose.onNodeWithText("考える中…").assertIsDisplayed()
+        compose.onNodeWithText("AIでテーマを考える").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsKeepsSaveVisibleWithoutHeaderBack() {
         var saved = false
         compose.setContent { PrompterTheme {
